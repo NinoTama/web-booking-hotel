@@ -34,7 +34,7 @@ export async function GET(
               DATE_FORMAT(b.check_in, '%Y-%m-%d') AS checkIn,
               DATE_FORMAT(b.check_out, '%Y-%m-%d') AS checkOut,
               b.guest_count AS guestCount, b.total_price AS totalPrice,
-              b.promo_code AS promoCode, b.created_at AS createdAt,
+              b.created_at AS createdAt,
               h.id AS hotelId, h.name AS hotelName, h.city,
               rt.id AS roomTypeId, rt.name AS roomType,
               u.name AS guestName, u.email AS guestEmail

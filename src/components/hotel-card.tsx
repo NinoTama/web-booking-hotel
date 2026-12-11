@@ -28,12 +28,6 @@ export function HotelCard({ hotel }: { hotel: HotelSummary }) {
         </div>
         <h3><Link href={`/hotels/${hotel.id}`}>{hotel.name}</Link></h3>
         <p className="hotel-location"><MapPin size={15} /> {hotel.district}</p>
-        {hotel.reviewCount ? (
-          <p className="hotel-review-summary">
-            <Star aria-hidden="true" fill="currentColor" size={12} />
-            {Number(hotel.averageRating ?? 0).toFixed(1)} · {hotel.reviewCount} ulasan tamu
-          </p>
-        ) : null}
         <div className="hotel-card-footer">
           <span className="price-label">
             Mulai dari

@@ -17,9 +17,7 @@ export function ETicketModal({
       Date.parse(`${booking.checkIn}T00:00:00.000Z`)) /
       86_400_000,
   );
-  const subtotal = Number(booking.pricePerNight ?? booking.totalPrice) * nights;
-  const discount = Number(booking.discountAmount ?? 0);
-  const tax = Math.max(0, booking.totalPrice - (subtotal - discount));
+  const subtotal = booking.totalPrice;
 
   return (
     <div className="proof-modal-backdrop ticket-backdrop" onClick={onClose} role="presentation">
@@ -56,9 +54,7 @@ export function ETicketModal({
           </div>
           <section className="ticket-price-details">
             <h2>Rincian pembayaran</h2>
-            <div><span>{formatRupiah(Number(booking.pricePerNight ?? 0))} × {nights} malam</span><strong>{formatRupiah(subtotal)}</strong></div>
-            {discount > 0 ? <div><span>Diskon{booking.promoCode ? ` · ${booking.promoCode}` : ""}</span><strong>−{formatRupiah(discount)}</strong></div> : null}
-            <div><span>Pajak &amp; layanan</span><strong>{formatRupiah(tax)}</strong></div>
+            <div><span>{nights} malam</span><strong>{formatRupiah(subtotal)}</strong></div>
             <div className="ticket-total"><span>Total dibayar</span><strong>{formatRupiah(booking.totalPrice)}</strong></div>
           </section>
           <p className="ticket-verification-note">

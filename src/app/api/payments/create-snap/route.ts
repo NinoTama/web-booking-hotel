@@ -20,6 +20,7 @@ interface PaymentBooking extends RowDataPacket {
   roomType: string;
   checkIn: string;
   checkOut: string;
+  pricePerNight: number;
   totalPrice: number;
   status: string;
   paymentExpired: number;
@@ -61,6 +62,7 @@ export async function POST(request: NextRequest) {
               COALESCE(b.walk_in_guest_name, u.name, 'Tamu') AS guestName,
               u.email AS guestEmail, u.phone AS guestPhone,
               h.name AS hotelName, rt.name AS roomType,
+              rt.price_per_night AS pricePerNight,
               DATE_FORMAT(b.check_in, '%Y-%m-%d') AS checkIn,
               DATE_FORMAT(b.check_out, '%Y-%m-%d') AS checkOut,
               b.total_price AS totalPrice, b.status,
@@ -121,7 +123,11 @@ export async function POST(request: NextRequest) {
     const timestamp = Date.now();
     const randomSuffix = randomBytes(3).toString("hex");
     const orderId = `${booking.bookingCode}-${timestamp}-${randomSuffix}`;
-    const grossAmount = Math.round(Number(booking.totalPrice));
+    const stayNights =
+      (Date.parse(`${booking.checkOut}T00:00:00.000Z`) -
+        Date.parse(`${booking.checkIn}T00:00:00.000Z`)) /
+      86_400_000;
+    const grossAmount = Math.round(Number(booking.pricePerNight) * stayNights);
     if (!Number.isSafeInteger(grossAmount) || grossAmount < 1) {
       throw new Error(`Invalid gross amount for booking ${booking.bookingCode}.`);
     }
@@ -157,9 +163,10 @@ export async function POST(request: NextRequest) {
 
     await connection.execute(
       `UPDATE bookings
-       SET snap_token = ?, midtrans_order_id = ?, midtrans_transaction_status = 'pending'
+       SET total_price = ?, snap_token = ?, midtrans_order_id = ?,
+           midtrans_transaction_status = 'pending'
        WHERE id = ?`,
-      [token, orderId, booking.id],
+      [grossAmount, token, orderId, booking.id],
     );
     const [updatedRows] = await connection.execute<BookingUpdateResult[]>(
       "SELECT snap_token AS snapToken FROM bookings WHERE id = ?",

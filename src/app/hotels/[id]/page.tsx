@@ -6,7 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { ArrowRight, MapPin, Users } from "lucide-react";
 import { PublicShell } from "@/components/public-shell";
-import { apiRequest, formatDate } from "@/lib/api-client";
+import { apiRequest } from "@/lib/api-client";
 import type { HotelDetail } from "@/lib/types";
 import { formatRupiah } from "@/lib/api-client";
 
@@ -78,41 +78,6 @@ export default function HotelDetailPage() {
           </section>
           <section className="page-wrap">
             <p className="detail-intro">{hotel.description}</p>
-            <section aria-label="Ulasan tamu" className="hotel-reviews">
-              <div className="section-heading">
-                <div>
-                  <span className="eyebrow">Pengalaman para tamu</span>
-                  <h2>Ulasan &amp; rating.</h2>
-                </div>
-                <p>
-                  {hotel.reviewCount
-                    ? `${hotel.averageRating?.toFixed(1)} / 5 · ${hotel.reviewCount} ulasan`
-                    : "Belum ada ulasan untuk hotel ini."}
-                </p>
-              </div>
-              {hotel.reviewCount ? (
-                <div aria-label={`Rating rata-rata ${hotel.averageRating?.toFixed(1)} dari 5`} className="hotel-rating">
-                  <span aria-hidden="true">{"★".repeat(Math.round(hotel.averageRating ?? 0))}</span>
-                  <strong>{hotel.averageRating?.toFixed(1)}</strong>
-                </div>
-              ) : null}
-              {hotel.reviews?.length ? (
-                <div className="hotel-review-list">
-                  {hotel.reviews.map((review) => (
-                    <article className="hotel-review-card" key={review.id}>
-                      <div className="hotel-review-meta">
-                        <strong>{review.guestName}</strong>
-                        <span>{formatDate(review.createdAt)}</span>
-                      </div>
-                      <span aria-label={`${review.rating} dari 5 bintang`} className="hotel-review-stars">
-                        {"★".repeat(review.rating)}{"☆".repeat(5 - review.rating)}
-                      </span>
-                      <p>{review.comment}</p>
-                    </article>
-                  ))}
-                </div>
-              ) : null}
-            </section>
             <div className="section-heading">
               <div>
                 <span className="eyebrow">Kamar &amp; suite</span>

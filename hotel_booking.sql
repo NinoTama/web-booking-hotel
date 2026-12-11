@@ -72,23 +72,6 @@ CREATE TABLE IF NOT EXISTS room_units (
     ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS promo_codes (
-  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-  code VARCHAR(40) NOT NULL,
-  description VARCHAR(255) NOT NULL,
-  discount_type ENUM('PERCENT', 'FIXED') NOT NULL DEFAULT 'PERCENT',
-  discount_value DECIMAL(12,2) NOT NULL DEFAULT 0,
-  discount_percent TINYINT UNSIGNED NOT NULL,
-  starts_at DATE NOT NULL,
-  ends_at DATE NOT NULL,
-  max_uses INT UNSIGNED NULL,
-  uses_count INT UNSIGNED NOT NULL DEFAULT 0,
-  is_active TINYINT UNSIGNED NOT NULL DEFAULT 1,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (code),
-  UNIQUE KEY uq_promo_codes_id (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
 CREATE TABLE IF NOT EXISTS bookings (
   id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   booking_code VARCHAR(9) NOT NULL COMMENT 'Booking codes use LVL- followed by five digits, for example LVL-83920.',
@@ -98,10 +81,7 @@ CREATE TABLE IF NOT EXISTS bookings (
   check_in DATE NOT NULL,
   check_out DATE NOT NULL,
   guest_count TINYINT UNSIGNED NOT NULL DEFAULT 1,
-  total_price DECIMAL(12,2) NOT NULL COMMENT 'Includes the 11% tax calculated at booking time.',
-  promo_code VARCHAR(40) NULL,
-  promo_code_id INT UNSIGNED NULL,
-  discount_amount DECIMAL(12,2) NOT NULL DEFAULT 0,
+  total_price DECIMAL(12,2) NOT NULL COMMENT 'Room rate multiplied by number of nights.',
   payment_proof VARCHAR(255) NULL,
   payment_expired_at DATETIME NULL,
   snap_token VARCHAR(255) NULL,
@@ -131,12 +111,6 @@ CREATE TABLE IF NOT EXISTS bookings (
   CONSTRAINT fk_bookings_room_type
     FOREIGN KEY (room_type_id) REFERENCES room_types (id)
     ON DELETE RESTRICT ON UPDATE CASCADE,
-  CONSTRAINT fk_bookings_promo
-    FOREIGN KEY (promo_code) REFERENCES promo_codes (code)
-    ON DELETE SET NULL ON UPDATE CASCADE,
-  CONSTRAINT fk_bookings_promo_id
-    FOREIGN KEY (promo_code_id) REFERENCES promo_codes (id)
-    ON DELETE SET NULL ON UPDATE CASCADE,
   CONSTRAINT fk_bookings_handler
     FOREIGN KEY (handled_by) REFERENCES users (id)
     ON DELETE SET NULL ON UPDATE CASCADE
@@ -258,19 +232,9 @@ ON DUPLICATE KEY UPDATE
   password_hash = incoming.password_hash,
   role = incoming.role;
 
-INSERT INTO promo_codes (code, description, discount_percent, starts_at, ends_at, max_uses, uses_count, is_active)
-VALUES ('LAUFEY10', 'Diskon 10% untuk pengalaman menginap La Vie de Laufey.', 10, '2026-01-01', '2035-12-31', 10000, 1, 1) AS incoming
-ON DUPLICATE KEY UPDATE
-  description = incoming.description,
-  discount_percent = incoming.discount_percent,
-  starts_at = incoming.starts_at,
-  ends_at = incoming.ends_at,
-  max_uses = incoming.max_uses,
-  is_active = incoming.is_active;
-
 INSERT INTO bookings
-  (booking_code, user_id, hotel_id, room_type_id, check_in, check_out, guest_count, total_price, promo_code, status)
-SELECT 'LVL-83920', id, 1, 1, '2027-01-10', '2027-01-12', 2, 2997000, 'LAUFEY10', 'confirmed'
+  (booking_code, user_id, hotel_id, room_type_id, check_in, check_out, guest_count, total_price, status)
+SELECT 'LVL-83920', id, 1, 1, '2027-01-10', '2027-01-12', 2, 3000000, 'confirmed'
 FROM users AS incoming
 WHERE incoming.email = 'guest@laviedelaufey.com'
 ON DUPLICATE KEY UPDATE
@@ -280,15 +244,14 @@ ON DUPLICATE KEY UPDATE
   check_in = '2027-01-10',
   check_out = '2027-01-12',
   guest_count = 2,
-  total_price = 2997000,
-  promo_code = 'LAUFEY10',
+  total_price = 3000000,
   status = 'confirmed';
 
 -- Safe, repeatable migration for existing databases; run directly in HeidiSQL.
 SET @payment_proof_ddl = IF(
   (SELECT COUNT(*) FROM information_schema.COLUMNS
    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'payment_proof') = 0,
-  'ALTER TABLE bookings ADD COLUMN payment_proof VARCHAR(255) NULL AFTER promo_code',
+  'ALTER TABLE bookings ADD COLUMN payment_proof VARCHAR(255) NULL AFTER total_price',
   'SELECT 1'
 );
 PREPARE payment_proof_stmt FROM @payment_proof_ddl;
@@ -392,110 +355,6 @@ PREPARE handled_by_fk_stmt FROM @handled_by_fk_ddl;
 EXECUTE handled_by_fk_stmt;
 DEALLOCATE PREPARE handled_by_fk_stmt;
 
--- Guest reviews are unique per booking and only created after check-out.
-CREATE TABLE IF NOT EXISTS reviews (
-  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  booking_id BIGINT UNSIGNED NULL,
-  hotel_id INT UNSIGNED NOT NULL,
-  user_id BIGINT UNSIGNED NOT NULL,
-  rating TINYINT UNSIGNED NOT NULL,
-  comment TEXT NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (id),
-  UNIQUE KEY uq_reviews_booking (booking_id),
-  KEY idx_reviews_hotel_created (hotel_id, created_at),
-  CONSTRAINT fk_reviews_booking
-    FOREIGN KEY (booking_id) REFERENCES bookings (id)
-    ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT fk_reviews_hotel
-    FOREIGN KEY (hotel_id) REFERENCES hotels (id)
-    ON DELETE CASCADE ON UPDATE CASCADE,
-  CONSTRAINT fk_reviews_user
-    FOREIGN KEY (user_id) REFERENCES users (id)
-    ON DELETE CASCADE ON UPDATE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
--- Promo, review, and housekeeping migrations for existing databases; run in HeidiSQL (F9).
-SET @promo_id_ddl = IF(
-  (SELECT COUNT(*) FROM information_schema.COLUMNS
-   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'promo_codes' AND COLUMN_NAME = 'id') = 0,
-  'ALTER TABLE promo_codes ADD COLUMN id INT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE FIRST',
-  'SELECT 1'
-);
-PREPARE promo_id_stmt FROM @promo_id_ddl;
-EXECUTE promo_id_stmt;
-DEALLOCATE PREPARE promo_id_stmt;
-
-SET @promo_type_ddl = IF(
-  (SELECT COUNT(*) FROM information_schema.COLUMNS
-   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'promo_codes' AND COLUMN_NAME = 'discount_type') = 0,
-  'ALTER TABLE promo_codes ADD COLUMN discount_type ENUM(''PERCENT'', ''FIXED'') NOT NULL DEFAULT ''PERCENT'' AFTER description',
-  'SELECT 1'
-);
-PREPARE promo_type_stmt FROM @promo_type_ddl;
-EXECUTE promo_type_stmt;
-DEALLOCATE PREPARE promo_type_stmt;
-
-SET @promo_value_ddl = IF(
-  (SELECT COUNT(*) FROM information_schema.COLUMNS
-   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'promo_codes' AND COLUMN_NAME = 'discount_value') = 0,
-  'ALTER TABLE promo_codes ADD COLUMN discount_value DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER discount_type',
-  'SELECT 1'
-);
-PREPARE promo_value_stmt FROM @promo_value_ddl;
-EXECUTE promo_value_stmt;
-DEALLOCATE PREPARE promo_value_stmt;
-
-UPDATE promo_codes
-SET discount_value = discount_percent
-WHERE discount_type = 'PERCENT' AND discount_value = 0;
-
-SET @booking_promo_id_ddl = IF(
-  (SELECT COUNT(*) FROM information_schema.COLUMNS
-   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'promo_code_id') = 0,
-  'ALTER TABLE bookings ADD COLUMN promo_code_id INT UNSIGNED NULL AFTER promo_code',
-  'SELECT 1'
-);
-PREPARE booking_promo_id_stmt FROM @booking_promo_id_ddl;
-EXECUTE booking_promo_id_stmt;
-DEALLOCATE PREPARE booking_promo_id_stmt;
-
-SET @booking_discount_ddl = IF(
-  (SELECT COUNT(*) FROM information_schema.COLUMNS
-   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings' AND COLUMN_NAME = 'discount_amount') = 0,
-  'ALTER TABLE bookings ADD COLUMN discount_amount DECIMAL(12,2) NOT NULL DEFAULT 0 AFTER promo_code_id',
-  'SELECT 1'
-);
-PREPARE booking_discount_stmt FROM @booking_discount_ddl;
-EXECUTE booking_discount_stmt;
-DEALLOCATE PREPARE booking_discount_stmt;
-
-UPDATE bookings b
-JOIN promo_codes p ON p.code = b.promo_code
-SET b.promo_code_id = p.id
-WHERE b.promo_code_id IS NULL;
-
-SET @booking_promo_fk_ddl = IF(
-  (SELECT COUNT(*) FROM information_schema.TABLE_CONSTRAINTS
-   WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'
-     AND CONSTRAINT_NAME = 'fk_bookings_promo_id') = 0,
-  'ALTER TABLE bookings ADD CONSTRAINT fk_bookings_promo_id FOREIGN KEY (promo_code_id) REFERENCES promo_codes (id) ON DELETE SET NULL ON UPDATE CASCADE',
-  'SELECT 1'
-);
-PREPARE booking_promo_fk_stmt FROM @booking_promo_fk_ddl;
-EXECUTE booking_promo_fk_stmt;
-DEALLOCATE PREPARE booking_promo_fk_stmt;
-
-SET @review_booking_nullable_ddl = IF(
-  (SELECT IS_NULLABLE FROM information_schema.COLUMNS
-   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews' AND COLUMN_NAME = 'booking_id') = 'NO',
-  'ALTER TABLE reviews MODIFY COLUMN booking_id BIGINT UNSIGNED NULL',
-  'SELECT 1'
-);
-PREPARE review_booking_nullable_stmt FROM @review_booking_nullable_ddl;
-EXECUTE review_booking_nullable_stmt;
-DEALLOCATE PREPARE review_booking_nullable_stmt;
-
 -- Midtrans migration for existing databases; safe to run repeatedly in HeidiSQL (F9).
 -- Equivalent manual SQL for a database that does not yet have these columns:
 -- ALTER TABLE bookings
@@ -549,12 +408,5 @@ ALTER TABLE room_units
   MODIFY COLUMN status ENUM('AVAILABLE', 'OCCUPIED', 'DIRTY', 'MAINTENANCE')
   NOT NULL DEFAULT 'AVAILABLE';
 
--- Individual additive ALTER statements (guarded migrations above run these safely when needed):
--- ALTER TABLE promo_codes ADD COLUMN id INT UNSIGNED NOT NULL AUTO_INCREMENT UNIQUE FIRST;
--- ALTER TABLE promo_codes ADD COLUMN discount_type ENUM('PERCENT', 'FIXED') NOT NULL DEFAULT 'PERCENT';
--- ALTER TABLE promo_codes ADD COLUMN discount_value DECIMAL(12,2) NOT NULL DEFAULT 0;
--- ALTER TABLE bookings ADD COLUMN promo_code_id INT UNSIGNED NULL;
--- ALTER TABLE bookings ADD COLUMN discount_amount DECIMAL(12,2) NOT NULL DEFAULT 0;
--- ALTER TABLE bookings ADD CONSTRAINT fk_bookings_promo_id FOREIGN KEY (promo_code_id) REFERENCES promo_codes (id) ON DELETE SET NULL ON UPDATE CASCADE;
--- ALTER TABLE reviews MODIFY COLUMN booking_id BIGINT UNSIGNED NULL;
+-- Existing promo/review data and columns are intentionally left untouched for non-destructive upgrades.
 -- ALTER TABLE room_units MODIFY COLUMN status ENUM('AVAILABLE', 'OCCUPIED', 'DIRTY', 'MAINTENANCE') NOT NULL DEFAULT 'AVAILABLE';

@@ -140,7 +140,7 @@ export function WalkInModal({
         86_400_000
       : 0;
   const estimatedTotal = selectedRoom
-    ? Math.round(selectedRoom.pricePerNight * stayNights * 1.11)
+    ? Math.round(selectedRoom.pricePerNight * stayNights)
     : 0;
 
   async function openMidtransPopup(bookingCode: string) {
@@ -375,7 +375,7 @@ export function WalkInModal({
             </select>
           </div>
           <div className="walkin-total">
-            <small>Estimasi total · termasuk pajak 11%</small>
+            <small>Estimasi total · tarif kamar × malam</small>
             <strong>{formatRupiah(estimatedTotal)}</strong>
           </div>
         </div>

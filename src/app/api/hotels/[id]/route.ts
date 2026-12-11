@@ -27,19 +27,6 @@ interface RoomType extends RowDataPacket {
   amenities: string;
 }
 
-interface ReviewSummary extends RowDataPacket {
-  averageRating: number;
-  reviewCount: number;
-}
-
-interface HotelReview extends RowDataPacket {
-  id: number;
-  guestName: string;
-  rating: number;
-  comment: string;
-  createdAt: string;
-}
-
 export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
@@ -66,32 +53,10 @@ export async function GET(
        FROM room_types WHERE hotel_id = ? ORDER BY price_per_night`,
       [hotel.id],
     );
-    const [[summaryRows], [reviews]] = await Promise.all([
-      pool.execute<ReviewSummary[]>(
-        `SELECT COALESCE(AVG(rating), 0) AS averageRating, COUNT(*) AS reviewCount
-         FROM reviews WHERE hotel_id = ?`,
-        [hotel.id],
-      ),
-      pool.execute<HotelReview[]>(
-        `SELECT r.id,
-                SUBSTRING_INDEX(u.name, ' ', 1) AS guestName,
-                r.rating, r.comment,
-                DATE_FORMAT(r.created_at, '%Y-%m-%d') AS createdAt
-         FROM reviews r
-         JOIN users u ON u.id = r.user_id
-         WHERE r.hotel_id = ?
-         ORDER BY r.created_at DESC
-         LIMIT 20`,
-        [hotel.id],
-      ),
-    ]);
     return NextResponse.json({
       hotel: {
         ...hotel,
         roomTypes,
-        averageRating: Number(summaryRows[0]?.averageRating ?? 0),
-        reviewCount: Number(summaryRows[0]?.reviewCount ?? 0),
-        reviews,
       },
     });
   } catch (error) {

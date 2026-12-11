@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
 import { PublicShell } from "@/components/public-shell";
-import { ReviewModal } from "@/components/review-modal";
 import { ETicketModal } from "@/components/e-ticket-modal";
 import { ApiError, apiRequest, formatDate, formatRupiah } from "@/lib/api-client";
 import type { Booking } from "@/lib/types";
@@ -29,7 +28,6 @@ export default function MyBookingsPage() {
   const [error, setError] = useState("");
   const [requiresLogin, setRequiresLogin] = useState(false);
   const [canceling, setCanceling] = useState("");
-  const [reviewingBooking, setReviewingBooking] = useState<Booking | null>(null);
   const [paymentNotice, setPaymentNotice] = useState("");
   const [ticketBooking, setTicketBooking] = useState<Booking | null>(null);
 
@@ -121,15 +119,6 @@ export default function MyBookingsPage() {
                         Cetak E-Ticket
                       </button>
                     ) : null}
-                    {booking.status === "completed" ? (
-                      booking.reviewId ? (
-                        <span className="review-status"><span aria-hidden="true">★</span> Diulas · {booking.reviewRating}/5</span>
-                      ) : (
-                        <button className="table-action" onClick={() => setReviewingBooking(booking)} type="button">
-                          Beri Ulasan
-                        </button>
-                      )
-                    ) : null}
                     {booking.status === "pending" ? (
                       <Link
                         className="payment-resume-link"
@@ -155,22 +144,6 @@ export default function MyBookingsPage() {
           ) : null}
         </div>
       </section>
-      {reviewingBooking ? (
-        <ReviewModal
-          booking={reviewingBooking}
-          onClose={() => setReviewingBooking(null)}
-          onSubmitted={(review) => {
-            setBookings((current) =>
-              current.map((booking) =>
-                booking.bookingCode === reviewingBooking.bookingCode
-                  ? { ...booking, reviewId: review.id, reviewRating: review.rating }
-                  : booking,
-              ),
-            );
-            setReviewingBooking(null);
-          }}
-        />
-      ) : null}
       {ticketBooking ? (
         <ETicketModal booking={ticketBooking} onClose={() => setTicketBooking(null)} />
       ) : null}

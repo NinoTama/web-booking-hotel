@@ -38,9 +38,7 @@ export async function GET(request: NextRequest) {
       `SELECT h.id, h.slug, h.name, h.city, h.district, h.address,
               h.description, h.star_rating AS starRating,
               h.cover_image_url AS coverImageUrl,
-              (SELECT MIN(rt.price_per_night) FROM room_types rt WHERE rt.hotel_id = h.id) AS startingPrice,
-              COALESCE((SELECT AVG(rv.rating) FROM reviews rv WHERE rv.hotel_id = h.id), 0) AS averageRating,
-              (SELECT COUNT(*) FROM reviews rv WHERE rv.hotel_id = h.id) AS reviewCount
+              (SELECT MIN(rt.price_per_night) FROM room_types rt WHERE rt.hotel_id = h.id) AS startingPrice
        FROM hotels h ${whereSql}
        ORDER BY h.city, h.name`,
       parameters,

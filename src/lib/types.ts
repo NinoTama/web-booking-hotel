@@ -9,8 +9,6 @@ export interface HotelSummary {
   starRating: number;
   coverImageUrl: string;
   startingPrice: number | null;
-  averageRating?: number;
-  reviewCount?: number;
 }
 
 export interface RoomType {
@@ -27,17 +25,6 @@ export interface RoomType {
 
 export interface HotelDetail extends HotelSummary {
   roomTypes: RoomType[];
-  averageRating?: number;
-  reviewCount?: number;
-  reviews?: HotelReview[];
-}
-
-export interface HotelReview {
-  id: number;
-  guestName: string;
-  rating: number;
-  comment: string;
-  createdAt: string;
 }
 
 export interface Booking {
@@ -52,9 +39,6 @@ export interface Booking {
   checkOut: string;
   guestCount: number;
   totalPrice: number;
-  pricePerNight?: number;
-  discountAmount?: number;
-  promoCode?: string | null;
   status: string;
   createdAt?: string;
   guestName?: string;
@@ -68,8 +52,6 @@ export interface Booking {
   paymentMethod?: string | null;
   midtransTransactionStatus?: string | null;
   handledByName?: string | null;
-  reviewId?: number | null;
-  reviewRating?: number | null;
 }
 
 export type AppRole = "admin" | "manager" | "staff" | "guest";

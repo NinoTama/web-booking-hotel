@@ -128,9 +128,7 @@ export async function POST(request: NextRequest) {
       throw new WalkInRequestError("Tidak ada kamar tersedia untuk tanggal tersebut.", 409);
     }
 
-    const subtotalCents = Math.round(Number(room.pricePerNight) * nights * 100);
-    const taxCents = Math.round(subtotalCents * 0.11);
-    const totalPrice = (subtotalCents + taxCents) / 100;
+    const totalPrice = Math.round(Number(room.pricePerNight) * nights);
     let bookingCode = "";
     let inserted = false;
     for (let attempt = 0; attempt < 5 && !inserted; attempt += 1) {
@@ -182,9 +180,7 @@ export async function POST(request: NextRequest) {
           guestCount,
           guestName,
           guestPhone: guestPhone || null,
-          subtotal: subtotalCents / 100,
-          taxRate: 0.11,
-          tax: taxCents / 100,
+          subtotal: totalPrice,
           totalPrice,
           paymentMethod,
           status: isMidtrans ? "pending" : "confirmed",

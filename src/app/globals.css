@@ -778,12 +778,6 @@ button {
   font-size: 11px;
 }
 
-.promo-input label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .full-width {
   width: 100%;
 }
@@ -803,28 +797,6 @@ button {
 
 .summary-photo img {
   object-fit: cover;
-}
-
-.promo-line strong {
-  color: var(--success);
-}
-
-.promo-apply-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-}
-
-.promo-apply-row .button {
-  white-space: nowrap;
-}
-
-.promo-applied {
-  color: var(--success) !important;
-}
-
-.promo-error {
-  color: var(--danger) !important;
 }
 
 .back-link {
@@ -1211,79 +1183,6 @@ button {
 
 .cancel-link:disabled {
   opacity: .6;
-}
-
-.review-status {
-  margin-top: 6px;
-  display: block;
-  color: var(--forest);
-  font-size: 11px;
-}
-
-.review-status span,
-.hotel-rating,
-.hotel-review-stars {
-  color: var(--copper);
-}
-
-.hotel-reviews {
-  padding: 28px 0 34px;
-  margin-bottom: 30px;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-}
-
-.hotel-rating {
-  margin: -4px 0 18px;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 20px;
-}
-
-.hotel-rating strong {
-  color: var(--forest);
-  font-size: 15px;
-}
-
-.hotel-review-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.hotel-review-card {
-  padding: 16px;
-  border: 1px solid var(--line);
-  background: var(--white);
-}
-
-.hotel-review-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  color: var(--forest);
-  font-size: 12px;
-}
-
-.hotel-review-meta span {
-  color: var(--ink-soft);
-  font-size: 10px;
-}
-
-.hotel-review-stars {
-  margin-top: 9px;
-  display: block;
-  font-size: 13px;
-  letter-spacing: .08em;
-}
-
-.hotel-review-card p {
-  margin: 8px 0 0;
-  color: var(--ink-soft);
-  font-size: 12px;
-  line-height: 1.7;
-  white-space: pre-wrap;
 }
 
 .checkout-summary {
@@ -1921,35 +1820,6 @@ button {
   box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
 }
 
-.review-modal {
-  width: min(520px, 100%);
-  padding: 22px;
-  border: 1px solid var(--line);
-  background: var(--white);
-  box-shadow: 0 24px 80px rgb(0 0 0 / 24%);
-}
-
-.review-form {
-  display: grid;
-  gap: 14px;
-}
-
-.review-rating-input {
-  display: flex;
-  gap: 5px;
-}
-
-.review-rating-input button {
-  padding: 4px;
-  border: 0;
-  background: transparent;
-  color: #b9b7ae;
-}
-
-.review-rating-input button.selected {
-  color: var(--copper);
-}
-
 .report-filters {
   margin-bottom: 16px;
   display: grid;
@@ -2112,22 +1982,13 @@ button {
   line-height: 1.6;
 }
 
-.hotel-review-summary {
-  margin: -5px 0 12px;
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--copper);
-  font-size: 10px;
-}
-
-.promo-admin-panel .dashboard-panel-heading h2 {
+.staff-management-panel .dashboard-panel-heading h2 {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
-.promo-admin-form {
+.staff-account-form {
   margin-bottom: 20px;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -2135,22 +1996,18 @@ button {
   gap: 10px;
 }
 
-.promo-admin-form .form-field {
+.staff-account-form .form-field {
   margin: 0;
 }
 
-.promo-admin-form .button {
+.staff-account-form .button {
   min-height: 39px;
   justify-content: center;
 }
 
-.promo-actions {
-  min-width: 105px;
-}
-
-.promo-actions .table-action,
-.promo-actions .cancel-link {
-  margin: 2px 0;
+.staff-delete-button {
+  margin: 0;
+  white-space: nowrap;
 }
 
 .report-chart-grid {
@@ -2785,15 +2642,11 @@ button {
     grid-template-columns: 1fr;
   }
 
-  .hotel-review-list {
-    grid-template-columns: 1fr;
-  }
-
   .report-filters {
     grid-template-columns: 1fr;
   }
 
-  .promo-admin-form,
+  .staff-account-form,
   .report-chart-grid {
     grid-template-columns: 1fr;
   }

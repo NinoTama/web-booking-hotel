@@ -11,7 +11,6 @@ import {
   serverError,
 } from "@/lib/api";
 import { pool } from "@/lib/db";
-import { calculateStayPrice, type PromoDiscountType } from "@/lib/stay-pricing";
 
 export const runtime = "nodejs";
 
@@ -27,17 +26,12 @@ interface BookingListRow extends RowDataPacket {
   checkOut: string;
   guestCount: number;
   guestName: string;
-  pricePerNight: number;
-  discountAmount: number;
-  promoCode: string | null;
   roomNumber: string | null;
   totalPrice: number;
   status: string;
   createdAt: Date;
   paymentProof: string | null;
   paymentExpiredAt: string | null;
-  reviewId: number | null;
-  reviewRating: number | null;
 }
 
 interface PaymentExpiryRow extends RowDataPacket {
@@ -53,12 +47,6 @@ interface RoomAvailability extends RowDataPacket {
 
 interface CountRow extends RowDataPacket {
   bookedRooms: number;
-}
-
-interface PromoRow extends RowDataPacket {
-  id: number;
-  discountType: PromoDiscountType;
-  discountValue: number;
 }
 
 class BookingRequestError extends Error {
@@ -92,19 +80,15 @@ export async function GET(request: NextRequest) {
               DATE_FORMAT(b.check_out, '%Y-%m-%d') AS checkOut,
               b.guest_count AS guestCount,
               COALESCE(b.walk_in_guest_name, u.name, 'Tamu') AS guestName,
-              rt.price_per_night AS pricePerNight,
-              b.discount_amount AS discountAmount,
-              b.promo_code AS promoCode, b.room_number AS roomNumber,
+              b.room_number AS roomNumber,
               b.total_price AS totalPrice,
               b.status, b.created_at AS createdAt,
               b.payment_proof AS paymentProof,
-              DATE_FORMAT(b.payment_expired_at, '%Y-%m-%dT%H:%i:%s') AS paymentExpiredAt,
-              r.id AS reviewId, r.rating AS reviewRating
+              DATE_FORMAT(b.payment_expired_at, '%Y-%m-%dT%H:%i:%s') AS paymentExpiredAt
        FROM bookings b
        LEFT JOIN users u ON u.id = b.user_id
        JOIN hotels h ON h.id = b.hotel_id
        JOIN room_types rt ON rt.id = b.room_type_id
-       LEFT JOIN reviews r ON r.booking_id = b.id
        WHERE b.user_id = ?
        ORDER BY b.created_at DESC
        LIMIT ? OFFSET ?`,
@@ -131,11 +115,6 @@ export async function POST(request: NextRequest) {
   const guestCount = typeof body.guestCount === "number" ? body.guestCount : 1;
   const checkIn = body.checkIn;
   const checkOut = body.checkOut;
-  const promoCode =
-    typeof body.promoCode === "string" && body.promoCode.trim()
-      ? body.promoCode.trim().toUpperCase()
-      : null;
-
   if (
     !Number.isSafeInteger(hotelId) ||
     !Number.isSafeInteger(roomTypeId) ||
@@ -144,7 +123,6 @@ export async function POST(request: NextRequest) {
     guestCount > 10 ||
     (hotelId !== null && hotelId < 1) ||
     (roomTypeId !== null && roomTypeId < 1) ||
-    (typeof body.promoCode === "string" && body.promoCode.length > 40) ||
     !isValidIsoDate(checkIn) ||
     !isValidIsoDate(checkOut) ||
     checkOut <= checkIn
@@ -206,30 +184,7 @@ export async function POST(request: NextRequest) {
       throw new BookingRequestError("No rooms are available for the selected dates.", 409);
     }
 
-    let promo: PromoRow | null = null;
-    if (promoCode) {
-      const [promos] = await connection.execute<PromoRow[]>(
-        `SELECT id, discount_type AS discountType,
-                discount_value AS discountValue
-         FROM promo_codes
-         WHERE code = ? AND is_active = 1
-           AND starts_at <= CURRENT_DATE AND ends_at >= CURRENT_DATE
-           AND (max_uses IS NULL OR uses_count < max_uses)
-         FOR UPDATE`,
-        [promoCode],
-      );
-      if (!promos[0]) {
-        throw new BookingRequestError("Promo code is invalid or no longer active.", 400);
-      }
-      promo = promos[0];
-    }
-
-    const price = calculateStayPrice(
-      Number(room.pricePerNight),
-      nights,
-      promo?.discountType ?? null,
-      Number(promo?.discountValue ?? 0),
-    );
+    const totalPrice = Math.round(Number(room.pricePerNight) * nights);
 
     let bookingCode = "";
     let inserted = false;
@@ -239,9 +194,8 @@ export async function POST(request: NextRequest) {
         await connection.execute(
           `INSERT INTO bookings
             (booking_code, user_id, hotel_id, room_type_id, check_in, check_out,
-             guest_count, total_price, promo_code, promo_code_id, discount_amount,
-             payment_expired_at, status)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+             guest_count, total_price, payment_expired_at, status)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?,
                    DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 15 MINUTE), 'pending')`,
           [
             bookingCode,
@@ -251,10 +205,7 @@ export async function POST(request: NextRequest) {
             checkIn,
             checkOut,
             guestCount,
-            price.total,
-            promoCode,
-            promo?.id ?? null,
-            price.discountAmount,
+            totalPrice,
           ],
         );
         inserted = true;
@@ -266,13 +217,6 @@ export async function POST(request: NextRequest) {
     }
     if (!inserted) {
       throw new BookingRequestError("Could not allocate a booking code. Please try again.", 503);
-    }
-
-    if (promo) {
-      await connection.execute(
-        "UPDATE promo_codes SET uses_count = uses_count + 1 WHERE id = ?",
-        [promo.id],
-      );
     }
 
     const [expiryRows] = await connection.execute<PaymentExpiryRow[]>(
@@ -292,13 +236,9 @@ export async function POST(request: NextRequest) {
           checkOut,
           nights,
           guestCount,
-          subtotal: price.subtotal,
-          discount: price.discountAmount,
-          taxRate: 0.11,
-          tax: price.tax,
-          totalPrice: price.total,
+          subtotal: totalPrice,
+          totalPrice,
           paymentExpiredAt: expiryRows[0].paymentExpiredAt,
-          promoCode,
           status: "pending",
         },
       },

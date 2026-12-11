@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   LogOut,
   RefreshCw,
-  Tag,
   Users,
   UserRoundPlus,
 } from "lucide-react";
@@ -23,10 +22,10 @@ import { ApiError, apiRequest, formatDate, formatRupiah } from "@/lib/api-client
 import { CheckInModal, WalkInModal } from "@/components/front-desk-modals";
 import { FinancialReportPanel } from "@/components/financial-report-panel";
 import { RoomRackPanel } from "@/components/room-rack-panel";
-import { PromoCodePanel } from "@/components/promo-code-panel";
+import { StaffManagementPanel } from "@/components/staff-management-panel";
 import type { AppRole, AppUser, Booking, HotelSummary } from "@/lib/types";
 
-type DashboardView = "overview" | "bookings" | "hotels" | "reports" | "room-rack" | "promos";
+type DashboardView = "overview" | "bookings" | "hotels" | "reports" | "room-rack" | "staff";
 type DashboardMetrics = {
   hotelCount?: number;
   activeBookings?: number;
@@ -59,13 +58,12 @@ const roleMenus: Record<Exclude<AppRole, "guest">, MenuItem[]> = {
     { id: "hotels", label: "Hotel & kamar", icon: HotelIcon },
     { id: "reports", label: "Laporan keuangan", icon: FileSpreadsheet },
     { id: "room-rack", label: "Status kamar", icon: BedDouble },
-    { id: "promos", label: "Kode Promo", icon: Tag },
+    { id: "staff", label: "Kelola Petugas", icon: Users },
   ],
   manager: [
     { id: "overview", label: "Ringkasan", icon: LayoutDashboard },
     { id: "bookings", label: "Reservasi", icon: CalendarCheck },
     { id: "reports", label: "Laporan keuangan", icon: FileSpreadsheet },
-    { id: "promos", label: "Kode Promo", icon: Tag },
   ],
   staff: [
     { id: "overview", label: "Hari ini", icon: LayoutDashboard },
@@ -276,7 +274,7 @@ export default function DashboardPage() {
       : view === "hotels" ? "Koleksi hotel"
       : view === "reports" ? "Laporan keuangan"
       : view === "room-rack" ? "Status kamar"
-      : view === "promos" ? "Kode Promo"
+      : view === "staff" ? "Kelola Petugas"
       : role === "staff" ? "Daftar kedatangan & keberangkatan" : "Reservasi";
 
   function handleWalkInCreated(bookingCode: string, closeModal = true) {
@@ -467,8 +465,8 @@ export default function DashboardPage() {
         {!loading && view === "reports" && (role === "admin" || role === "manager") ? (
           <FinancialReportPanel hotels={hotels} />
         ) : null}
-        {!loading && view === "promos" && (role === "admin" || role === "manager") ? (
-          <PromoCodePanel />
+        {!loading && view === "staff" && role === "admin" ? (
+          <StaffManagementPanel />
         ) : null}
         {!loading && view === "room-rack" && (role === "admin" || role === "staff") ? (
           <RoomRackPanel hotels={hotels} />
